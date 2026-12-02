@@ -2,6 +2,17 @@
 
 This repository accompanies *Training a SWE-MERA Coding Agent with Teacher Takeovers*. It contains the code for building multilingual issue environments, collecting teacher demonstrations, training Qwen adapters and a speculative head, and evaluating the resulting policies. The student and teacher use the same Harbor environment. The teacher takes over once and inherits the conversation and current checkout. Only successful teacher continuations contribute takeover targets.
 
+## Qwen policies on Hugging Face
+
+| Policy | Weights | How to load |
+| --- | --- | --- |
+| Supervised fine-tuning (SFT), step 121 | [SFT adapter](https://huggingface.co/Defetya/swe-mera-sft-step121-adapter) | Load on `Qwen/Qwen3.8-27B-FP8` to use the original supervised adapter. |
+| SFT, merged and quantized | [Mixed NVFP4/FP8 checkpoint](https://huggingface.co/Defetya/swe-mera-step121-mixed-nvfp4-fp8) | Load directly for the SFT policy in the 54-issue comparison. This checkpoint also serves as the frozen base for both takeover rounds. |
+| Teacher takeover, Round 1, step 42 | [Round 1 adapter](https://huggingface.co/Defetya/swe-mera-dagger-round1-step42-adapter) | Load this adapter on the mixed SFT checkpoint. |
+| Teacher takeover, Round 2, step 11 | [Round 2 adapter](https://huggingface.co/Defetya/swe-mera-dagger-round2-step11-adapter) | Load this adapter on the same mixed SFT checkpoint. It includes the continued Round 1 weights. |
+
+The final competition entry also used a [five-token speculative head](https://huggingface.co/Defetya/swe-mera-stage3-dagger-round2-replay10-mtp) for Round 2. The head is optional for running the policy.
+
 ## Code map
 
 | Directory | Responsibility |
