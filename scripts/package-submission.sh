@@ -2,7 +2,7 @@
 # Build the Stage II submission zip from submission/ plus the agent code in harness/.
 #   scripts/package-submission.sh <label> <variant> [adapter-dir] [mtp-safetensors] -> dist/swemera-stage2-<label>.zip
 # <variant> selects Dockerfile/YAML. The LoRA variants require adapter-dir.
-# Run finalize-step121-hf.py after packaging a step121-hf variant to add the pinned base.
+# Supply checkpoint.json separately for a Hub-based recipe. See submission/README.md.
 # custom_agent/ gets copies of the harness/swemera_agents modules with sibling imports made relative, so the
 # shipped agent code is otherwise byte-for-byte what ran in our experiments.
 # Zip root = submission root (submission.yaml, inference/, custom_agent/), as in upstream example_stage2/.
@@ -10,6 +10,10 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 if [ $# -lt 2 ] || [ $# -gt 4 ]; then sed -n 2,7p "$0" >&2; exit 1; fi
 label="$1"; variant="$2"
+[[ "$label" =~ ^[A-Za-z0-9._-]+$ && "$variant" =~ ^[A-Za-z0-9._-]+$ ]] || {
+    echo "Label and variant must use letters, digits, dots, underscores or hyphens" >&2
+    exit 2
+}
 adapter="${3:-}"
 mtp="${4:-}"
 if [ -n "$mtp" ] && { [ "$variant" != step121-hf-lora-blackwell ] || [ ! -f "$mtp" ]; }; then
@@ -29,9 +33,18 @@ stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 py=python3; "$py" -c '' 2>/dev/null || py=python
 
-tar cf - -C "$root/submission" --exclude=./adapters . | tar xf - -C "$stage"
+# Stage source files explicitly so local build inputs cannot enter the ZIP.
+mkdir -p "$stage/custom_agent" "$stage/inference"
+cp "$root/submission/submission.$variant.yaml" "$stage/submission.yaml"
+cp "$root/submission/inference/Dockerfile.$variant" "$stage/inference/Dockerfile"
+cp "$root/submission/custom_agent/"{__init__,react_bash_agent}.py "$stage/custom_agent/"
+case "$variant" in
+    flashnext) cp "$root/submission/inference/serve-gated.sh" "$stage/inference/" ;;
+    step121-hf*) cp "$root/submission/inference/hf_fetch.py" "$stage/inference/" ;;
+esac
 if [ "$variant" = step121-hf-lora-blackwell ]; then
     mkdir -p "$stage/inference/mtp"
+    cp "$root/submission/inference/apply_mtp.py" "$stage/inference/"
     if [ -n "$mtp" ]; then
         "$py" - "$mtp" "$stage/inference/mtp" <<'PY'
 import hashlib, os, sys
@@ -55,8 +68,6 @@ PY
     else
         touch "$stage/inference/mtp/stock"
     fi
-else
-    rm -f "$stage/inference/apply_mtp.py"
 fi
 if [ -n "$adapter" ]; then
     mkdir -p "$stage/inference/adapter"
@@ -81,10 +92,6 @@ with open(os.path.join(dest, 'adapter.sha256'), 'w', newline='\n') as out:
     out.write(digest.hexdigest() + '  adapter_model.safetensors\n')
 PY
 fi
-find "$stage" -name __pycache__ -prune -exec rm -rf {} +
-mv "$stage/inference/Dockerfile.$variant" "$stage/inference/Dockerfile"
-mv "$stage/submission.$variant.yaml" "$stage/submission.yaml"
-rm -f "$stage"/inference/Dockerfile.* "$stage"/submission.*.yaml
 if grep -n '@[A-Z0-9_]*@' "$stage/inference/Dockerfile"; then
     echo "unfilled placeholder in Dockerfile.$variant" >&2; exit 1
 fi
