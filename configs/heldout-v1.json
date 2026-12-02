@@ -1,0 +1,341 @@
+{
+  "name": "heldout-v1",
+  "tasks": [
+    {
+      "task_id": "cpp-00033",
+      "language": "cpp",
+      "repo": "ridiculousfish/libdivide",
+      "instance_id": "ridiculousfish__libdivide-122"
+    },
+    {
+      "task_id": "csharp-00055",
+      "language": "csharp",
+      "repo": "castleproject/Core",
+      "instance_id": "castleproject__Core-657"
+    },
+    {
+      "task_id": "csharp-00094",
+      "language": "csharp",
+      "repo": "ReflectionMagic/ReflectionMagic",
+      "instance_id": "ReflectionMagic__ReflectionMagic-34"
+    },
+    {
+      "task_id": "csharp-00087",
+      "language": "csharp",
+      "repo": "PostHog/posthog-dotnet",
+      "instance_id": "PostHog__posthog-dotnet-28"
+    },
+    {
+      "task_id": "csharp-00093",
+      "language": "csharp",
+      "repo": "Dreamescaper/ServiceScan.SourceGenerator",
+      "instance_id": "Dreamescaper__ServiceScan.SourceGenerator-27"
+    },
+    {
+      "task_id": "csharp-00101",
+      "language": "csharp",
+      "repo": "LumexUI/lumexui",
+      "instance_id": "LumexUI__lumexui-21"
+    },
+    {
+      "task_id": "go-00092",
+      "language": "go",
+      "repo": "JasonLovesDoggo/caddy-defender",
+      "instance_id": "JasonLovesDoggo__caddy-defender-35"
+    },
+    {
+      "task_id": "go-00145",
+      "language": "go",
+      "repo": "canopy-network/canopy",
+      "instance_id": "canopy-network__canopy-124"
+    },
+    {
+      "task_id": "go-00107",
+      "language": "go",
+      "repo": "openbao/openbao-plugins",
+      "instance_id": "openbao__openbao-plugins-7"
+    },
+    {
+      "task_id": "go-00121",
+      "language": "go",
+      "repo": "theagentrouter/agent-router",
+      "instance_id": "theagentrouter__agent-router-420"
+    },
+    {
+      "task_id": "go-00056",
+      "language": "go",
+      "repo": "kalbasit/ncps",
+      "instance_id": "kalbasit__ncps-67"
+    },
+    {
+      "task_id": "java-00064",
+      "language": "java",
+      "repo": "smooks/smooks",
+      "instance_id": "smooks__smooks-639"
+    },
+    {
+      "task_id": "java-00045",
+      "language": "java",
+      "repo": "cdi-unit/cdi-unit",
+      "instance_id": "cdi-unit__cdi-unit-272"
+    },
+    {
+      "task_id": "java-00035",
+      "language": "java",
+      "repo": "cloudfoundry/uaa",
+      "instance_id": "cloudfoundry__uaa-3309"
+    },
+    {
+      "task_id": "java-00050",
+      "language": "java",
+      "repo": "scijava/scijava-common",
+      "instance_id": "scijava__scijava-common-459"
+    },
+    {
+      "task_id": "java-00033",
+      "language": "java",
+      "repo": "JSQLParser/JSqlParser",
+      "instance_id": "JSQLParser__JSqlParser-1953"
+    },
+    {
+      "task_id": "javascript-00034",
+      "language": "javascript",
+      "repo": "NaturalNode/natural",
+      "instance_id": "NaturalNode__natural-699"
+    },
+    {
+      "task_id": "javascript-00072",
+      "language": "javascript",
+      "repo": "eslint/json",
+      "instance_id": "eslint__json-63"
+    },
+    {
+      "task_id": "javascript-00026",
+      "language": "javascript",
+      "repo": "twigjs/twig.js",
+      "instance_id": "twigjs__twig.js-911"
+    },
+    {
+      "task_id": "javascript-00052",
+      "language": "javascript",
+      "repo": "wikimedia-gadgets/twinkle",
+      "instance_id": "wikimedia-gadgets__twinkle-1735"
+    },
+    {
+      "task_id": "javascript-00048",
+      "language": "javascript",
+      "repo": "chaijs/chai-spies",
+      "instance_id": "chaijs__chai-spies-118"
+    },
+    {
+      "task_id": "kotlin-00013",
+      "language": "kotlin",
+      "repo": "eclipse-apoapsis/ort-server",
+      "instance_id": "eclipse-apoapsis__ort-server-270"
+    },
+    {
+      "task_id": "kotlin-00033",
+      "language": "kotlin",
+      "repo": "SMILEY4/ktor-openapi-tools",
+      "instance_id": "SMILEY4__ktor-openapi-tools-62"
+    },
+    {
+      "task_id": "kotlin-00020",
+      "language": "kotlin",
+      "repo": "akkinoc/logback-access-spring-boot-starter",
+      "instance_id": "akkinoc__logback-access-spring-boot-starter-466"
+    },
+    {
+      "task_id": "kotlin-00028",
+      "language": "kotlin",
+      "repo": "UnitTestBot/usvm",
+      "instance_id": "UnitTestBot__usvm-113"
+    },
+    {
+      "task_id": "kotlin-00038",
+      "language": "kotlin",
+      "repo": "cloudflightio/cloudflight-platform-spring",
+      "instance_id": "cloudflightio__cloudflight-platform-spring-83"
+    },
+    {
+      "task_id": "php-00101",
+      "language": "php",
+      "repo": "doctrine/DoctrineFixturesBundle",
+      "instance_id": "doctrine__DoctrineFixturesBundle-421"
+    },
+    {
+      "task_id": "php-00077",
+      "language": "php",
+      "repo": "doctrine/DoctrineModule",
+      "instance_id": "doctrine__DoctrineModule-809"
+    },
+    {
+      "task_id": "php-00055",
+      "language": "php",
+      "repo": "Respect/Validation",
+      "instance_id": "Respect__Validation-1454"
+    },
+    {
+      "task_id": "php-00121",
+      "language": "php",
+      "repo": "prezet/prezet",
+      "instance_id": "prezet__prezet-104"
+    },
+    {
+      "task_id": "php-00056",
+      "language": "php",
+      "repo": "engelsystem/engelsystem",
+      "instance_id": "engelsystem__engelsystem-1192"
+    },
+    {
+      "task_id": "python-00073",
+      "language": "python",
+      "repo": "urllib3/urllib3",
+      "instance_id": "urllib3__urllib3-3012"
+    },
+    {
+      "task_id": "python-00051",
+      "language": "python",
+      "repo": "sigmavirus24/github3.py",
+      "instance_id": "sigmavirus24__github3.py-1199"
+    },
+    {
+      "task_id": "python-00081",
+      "language": "python",
+      "repo": "xhtml2pdf/xhtml2pdf",
+      "instance_id": "xhtml2pdf__xhtml2pdf-740"
+    },
+    {
+      "task_id": "python-00089",
+      "language": "python",
+      "repo": "sublimehq/package_control",
+      "instance_id": "sublimehq__package_control-1668"
+    },
+    {
+      "task_id": "python-00091",
+      "language": "python",
+      "repo": "MarketSquare/robotframework-requests",
+      "instance_id": "MarketSquare__robotframework-requests-375"
+    },
+    {
+      "task_id": "ruby-00318",
+      "language": "ruby",
+      "repo": "leonovk/wg-rest-api",
+      "instance_id": "leonovk__wg-rest-api-121"
+    },
+    {
+      "task_id": "ruby-00203",
+      "language": "ruby",
+      "repo": "ViewComponent/view_component",
+      "instance_id": "ViewComponent__view_component-1828"
+    },
+    {
+      "task_id": "ruby-00073",
+      "language": "ruby",
+      "repo": "savonrb/savon",
+      "instance_id": "savonrb__savon-1020"
+    },
+    {
+      "task_id": "ruby-00052",
+      "language": "ruby",
+      "repo": "rspec/rspec-rails",
+      "instance_id": "rspec__rspec-rails-2811"
+    },
+    {
+      "task_id": "ruby-00223",
+      "language": "ruby",
+      "repo": "rack/rack",
+      "instance_id": "rack__rack-2077"
+    },
+    {
+      "task_id": "rust-00157",
+      "language": "rust",
+      "repo": "tofay/rustls-openssl",
+      "instance_id": "tofay__rustls-openssl-12"
+    },
+    {
+      "task_id": "rust-00178",
+      "language": "rust",
+      "repo": "magicblock-labs/delegation-program",
+      "instance_id": "magicblock-labs__delegation-program-44"
+    },
+    {
+      "task_id": "rust-00180",
+      "language": "rust",
+      "repo": "Swoorup/wgsl-bindgen",
+      "instance_id": "Swoorup__wgsl-bindgen-21"
+    },
+    {
+      "task_id": "rust-00070",
+      "language": "rust",
+      "repo": "zizmorcore/zizmor",
+      "instance_id": "zizmorcore__zizmor-616"
+    },
+    {
+      "task_id": "rust-00171",
+      "language": "rust",
+      "repo": "DLR-FT/wasm-interpreter",
+      "instance_id": "DLR-FT__wasm-interpreter-68"
+    },
+    {
+      "task_id": "scala-00070",
+      "language": "scala",
+      "repo": "scala-steward-org/scala-steward",
+      "instance_id": "scala-steward-org__scala-steward-2954"
+    },
+    {
+      "task_id": "scala-00078",
+      "language": "scala",
+      "repo": "johnynek/bosatsu",
+      "instance_id": "johnynek__bosatsu-1093"
+    },
+    {
+      "task_id": "scala-00081",
+      "language": "scala",
+      "repo": "vinyldns/vinyldns",
+      "instance_id": "vinyldns__vinyldns-1219"
+    },
+    {
+      "task_id": "scala-00092",
+      "language": "scala",
+      "repo": "Yubico/java-webauthn-server",
+      "instance_id": "Yubico__java-webauthn-server-378"
+    },
+    {
+      "task_id": "scala-00015",
+      "language": "scala",
+      "repo": "typelevel/fs2",
+      "instance_id": "typelevel__fs2-3265"
+    },
+    {
+      "task_id": "typescript-00046",
+      "language": "typescript",
+      "repo": "rekog-labs/MCP-Nest",
+      "instance_id": "rekog-labs__MCP-Nest-59"
+    },
+    {
+      "task_id": "typescript-00028",
+      "language": "typescript",
+      "repo": "jhlywa/chess.js",
+      "instance_id": "jhlywa__chess.js-378"
+    },
+    {
+      "task_id": "typescript-00025",
+      "language": "typescript",
+      "repo": "messageformat/messageformat",
+      "instance_id": "messageformat__messageformat-420"
+    },
+    {
+      "task_id": "typescript-00010",
+      "language": "typescript",
+      "repo": "octokit/octokit.js",
+      "instance_id": "octokit__octokit.js-2465"
+    },
+    {
+      "task_id": "typescript-00021",
+      "language": "typescript",
+      "repo": "fb55/htmlparser2",
+      "instance_id": "fb55__htmlparser2-1540"
+    }
+  ]
+}

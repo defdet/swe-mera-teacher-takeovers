@@ -1,0 +1,49 @@
+# Stage 2, fast mode (`--scan-mode search`). Instead of paging through ALL closed issues of a repo (repotest
+# issue_pr_map.gql: ~3.4 s of GitHub CPU per 100 issues, and the GraphQL secondary limit caps CPU time), ask the
+# search index for the closed issues that have a closing PR (`linked:pr`) and read the same timeline
+# (CLOSED_EVENT / CROSS_REFERENCED_EVENT, first 10) for just those. Node shape == issue_pr_map.gql nodes, so
+# rules.extract_pr_issue_mappings() is shared. Loses pairs that are only "referenced" (no closing reference).
+query ($searchQuery: String!, $first: Int!, $cursor: String) {
+  rateLimit { cost remaining resetAt }
+  search(query: $searchQuery, type: ISSUE, first: $first, after: $cursor) {
+    issueCount
+    pageInfo { hasNextPage endCursor }
+    nodes {
+      ... on Issue {
+        number
+        createdAt
+        closedAt
+        updatedAt
+        title
+        state
+        timelineItems(itemTypes: [CLOSED_EVENT, CROSS_REFERENCED_EVENT], first: 10) {
+          pageInfo { endCursor hasNextPage }
+          nodes {
+            ... on ClosedEvent {
+              closer {
+                ... on PullRequest {
+                  number
+                  mergedAt
+                  baseRefOid
+                  mergeCommit { oid committedDate }
+                  repository { owner { login } name }
+                }
+              }
+            }
+            ... on CrossReferencedEvent {
+              source {
+                ... on PullRequest {
+                  number
+                  mergedAt
+                  baseRefOid
+                  mergeCommit { oid committedDate }
+                  repository { owner { login } name }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

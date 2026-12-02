@@ -1,0 +1,16 @@
+FROM vllm/vllm-openai:v0.31.0 AS weights
+COPY hf_fetch.py checkpoint.json /tmp/fetch/
+RUN --mount=type=secret,id=hf_token python3 /tmp/fetch/hf_fetch.py
+
+FROM vllm/vllm-openai:v0.31.0 AS adapter
+COPY adapter/ /models/adapter/
+RUN cd /models/adapter && cat adapter.part* > adapter_model.safetensors && \
+    sha256sum -c adapter.sha256 && rm adapter.part* adapter.sha256
+
+FROM vllm/vllm-openai:v0.31.0
+COPY --from=weights /models/step121/ /models/step121/
+COPY --from=adapter /models/adapter/ /models/adapter/
+ENV FLASHINFER_CUDA_ARCH_LIST=12.0a HF_HOME=/opt/huggingface HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+EXPOSE 8000
+ENTRYPOINT ["vllm", "serve"]
+CMD ["/models/step121", "--host", "0.0.0.0", "--port", "8000", "--api-key", "dummy", "--served-model-name", "qwen38-27b-nvfp4", "--data-parallel-size", "3", "--max-model-len", "262144", "--max-num-seqs", "16", "--gpu-memory-utilization", "0.95", "--attention-backend", "flashinfer", "--block-size", "256", "--enable-prefix-caching", "--enable-prompt-tokens-details", "--reasoning-parser", "qwen3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder", "--limit-mm-per-prompt", "{\"image\":0,\"video\":0}", "--enable-lora", "--max-loras", "1", "--max-lora-rank", "32", "--lora-target-modules", "gate_up_proj", "down_proj", "--lora-modules", "policy=/models/adapter"]

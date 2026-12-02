@@ -1,0 +1,19 @@
+# NVIDIA's NVFP4 quant of Qwen3.8-27B (ModelOpt MIXED_PRECISION: NVFP4 + FP8 layers) for the Stage II evaluator:
+# 3x RTX PRO 6000 (sm_120, native FP4), vLLM 0.31.0. Same serving flags as Dockerfile.fp8; only the weights
+# differ. On Blackwell vLLM runs the NVFP4 layers as W4A4; our Turing dev cards run them as W4A16 (Marlin).
+ARG VLLM_VERSION=0.31.0
+FROM vllm/vllm-openai:v${VLLM_VERSION}
+
+ENV FLASHINFER_CUDA_ARCH_LIST=12.0a \
+    HF_HOME=/opt/huggingface
+
+# Weights are baked in, pinned to the revision of our dev runs.
+RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='nvidia/Qwen3.8-27B-NVFP4', revision='482ca0f3832238542f8f5295dde86b5f22711d80', local_dir='/models/Qwen3.8-27B-NVFP4')"
+
+ENV HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1
+
+EXPOSE 8000
+
+ENTRYPOINT ["vllm", "serve"]
+CMD ["/models/Qwen3.8-27B-NVFP4", "--host", "0.0.0.0", "--port", "8000", "--api-key", "dummy", "--served-model-name", "qwen38-27b-nvfp4", "--data-parallel-size", "3", "--max-model-len", "262144", "--max-num-seqs", "512", "--gpu-memory-utilization", "0.95", "--attention-backend", "flashinfer", "--block-size", "256", "--enable-prefix-caching", "--enable-prompt-tokens-details", "--reasoning-parser", "qwen3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder", "--limit-mm-per-prompt", "{\"image\":0,\"video\":0}"]

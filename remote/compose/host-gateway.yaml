@@ -1,0 +1,8 @@
+# Pass with `harbor run --extra-docker-compose REPO_ROOT/remote/compose/host-gateway.yaml`
+# when an in-container agent (mini-swe-agent, openhands, ...) must reach a vLLM server on the host.
+# Harbor does not map host.docker.internal on Linux. `main` shares the sidecar's network
+# namespace, so extra_hosts must go on the sidecar (Docker rejects it on `main`).
+services:
+  harbor-docker-egress-control-sidecar:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

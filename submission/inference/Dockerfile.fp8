@@ -1,0 +1,24 @@
+# Qwen3.8-27B-FP8 (our dev49 baseline model) for the Stage II evaluator: 3x RTX PRO 6000 (sm_120), vLLM 0.31.0.
+# Model flags as in remote/vllm.sh (parsers, 262144 context, no image/video inputs).
+# Attention flags as in the organizers' example (flashinfer, block size 256), which serves the same
+# architecture (Qwen3_5ForConditionalGeneration) on these GPUs. One replica per GPU (data parallel 3).
+# --max-num-seqs 512 as in the organizers' example: vLLM's default on >=70 GB GPUs is 1024, and a hybrid
+# model needs one Mamba cache block per running sequence; the first submission (2026-10-27) failed at
+# startup with "max_num_seqs (1024) exceeds available Mamba cache blocks (875)".
+# --gpu-memory-utilization 0.95 as in our local server (vLLM default 0.9): ~4.8 GB more KV cache per replica.
+ARG VLLM_VERSION=0.31.0
+FROM vllm/vllm-openai:v${VLLM_VERSION}
+
+ENV FLASHINFER_CUDA_ARCH_LIST=12.0a \
+    HF_HOME=/opt/huggingface
+
+# Weights are baked in, pinned to the revision of our dev49 runs.
+RUN python3 -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='Qwen/Qwen3.8-27B-FP8', revision='017b9c7af6b5689d5dd426a76e0bc077eb5ca20a', local_dir='/models/Qwen3.8-27B-FP8')"
+
+ENV HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1
+
+EXPOSE 8000
+
+ENTRYPOINT ["vllm", "serve"]
+CMD ["/models/Qwen3.8-27B-FP8", "--host", "0.0.0.0", "--port", "8000", "--api-key", "dummy", "--served-model-name", "qwen38-27b-fp8", "--data-parallel-size", "3", "--max-model-len", "262144", "--max-num-seqs", "512", "--gpu-memory-utilization", "0.95", "--attention-backend", "flashinfer", "--block-size", "256", "--enable-prefix-caching", "--enable-prompt-tokens-details", "--reasoning-parser", "qwen3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder", "--limit-mm-per-prompt", "{\"image\":0,\"video\":0}"]

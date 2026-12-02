@@ -1,0 +1,647 @@
+{
+ "csharp": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\nexport DOTNET_ROLL_FORWARD=Major DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1\nfor f in $(find /testbed -not -path '*/.git/*' -type f \\( -iname directory.build.props -o -iname directory.build.targets -o -iname directory.packages.props \\) 2>/dev/null); do\n  d=$(dirname \"$f\"); b=$(basename \"$f\")\n  case $(echo \"$b\" | tr A-Z a-z) in directory.build.props) n=Directory.Build.props;; directory.build.targets) n=Directory.Build.targets;; *) n=Directory.Packages.props;; esac\n  [ \"$b\" = \"$n\" ] || [ -e \"$d/$n\" ] || cp \"$f\" \"$d/$n\"\ndone\nok=0\ndotnet build T/T.csproj -c Debug -p:NuGetAudit=false -p:TreatWarningsAsErrors=false -p:EnableWindowsTargeting=true && ok=1\n[ $ok = 1 ] || exit 1\n",
+  "dockerfile": "FROM --platform=linux/amd64 rewive/swe-mera-csharp:v3\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "rewive/swe-mera-csharp:v3",
+   "build": "export DOTNET_ROLL_FORWARD=Major DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1\nfor f in $(find /testbed -not -path '*/.git/*' -type f \\( -iname directory.build.props -o -iname directory.build.targets -o -iname directory.packages.props \\) 2>/dev/null); do\n  d=$(dirname \"$f\"); b=$(basename \"$f\")\n  case $(echo \"$b\" | tr A-Z a-z) in directory.build.props) n=Directory.Build.props;; directory.build.targets) n=Directory.Build.targets;; *) n=Directory.Packages.props;; esac\n  [ \"$b\" = \"$n\" ] || [ -e \"$d/$n\" ] || cp \"$f\" \"$d/$n\"\ndone\nok=0\ndotnet build T/T.csproj -c Debug -p:NuGetAudit=false -p:TreatWarningsAsErrors=false -p:EnableWindowsTargeting=true && ok=1\n[ $ok = 1 ] || exit 1",
+   "lang": "csharp",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\nexport DOTNET_ROLL_FORWARD=Major DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1\nrm -rf /opt/swemera/trx\ndotnet test T/T.csproj -c Debug -p:NuGetAudit=false -p:TreatWarningsAsErrors=false -p:EnableWindowsTargeting=true --results-directory /opt/swemera/trx/0 --logger 'trx;LogFileName=r.trx' || true\npython3 /opt/swemera/trx2junit.py /testbed/junit.xml $(find /opt/swemera/trx -name '*.trx')",
+   "variant": "dotnet"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "rewive/swe-mera-csharp:v3",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "export DOTNET_ROLL_FORWARD=Major DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1\nfor f in $(find /testbed -not -path '*/.git/*' -type f \\( -iname directory.build.props -o -iname directory.build.targets -o -iname directory.packages.props \\) 2>/dev/null); do\n  d=$(dirname \"$f\"); b=$(basename \"$f\")\n  case $(echo \"$b\" | tr A-Z a-z) in directory.build.props) n=Directory.Build.props;; directory.build.targets) n=Directory.Build.targets;; *) n=Directory.Packages.props;; esac\n  [ \"$b\" = \"$n\" ] || [ -e \"$d/$n\" ] || cp \"$f\" \"$d/$n\"\ndone\nok=0\ndotnet build T/T.csproj -c Debug -p:NuGetAudit=false -p:TreatWarningsAsErrors=false -p:EnableWindowsTargeting=true && ok=1\n[ $ok = 1 ] || exit 1",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "csharp",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\nexport DOTNET_ROLL_FORWARD=Major DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1\nrm -rf /opt/swemera/trx\ndotnet test T/T.csproj -c Debug -p:NuGetAudit=false -p:TreatWarningsAsErrors=false -p:EnableWindowsTargeting=true --results-directory /opt/swemera/trx/0 --logger 'trx;LogFileName=r.trx' || true\npython3 /opt/swemera/trx2junit.py /testbed/junit.xml $(find /opt/swemera/trx -name '*.trx')",
+   "variant": "dotnet"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\nexport DOTNET_ROLL_FORWARD=Major DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1\nrm -rf /opt/swemera/trx\ndotnet test T/T.csproj -c Debug -p:NuGetAudit=false -p:TreatWarningsAsErrors=false -p:EnableWindowsTargeting=true --results-directory /opt/swemera/trx/0 --logger 'trx;LogFileName=r.trx' || true\npython3 /opt/swemera/trx2junit.py /testbed/junit.xml $(find /opt/swemera/trx -name '*.trx')\n"
+ },
+ "go": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\ngo mod download\ngo build ./... || true\n",
+  "dockerfile": "FROM --platform=linux/amd64 rewive/swe-mera-golang:latest\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "rewive/swe-mera-golang:latest",
+   "build": "go mod download\ngo build ./... || true",
+   "lang": "go",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\ngotestsum --junitfile /testbed/junit.xml ./...",
+   "variant": "gotestsum"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "rewive/swe-mera-golang:latest",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "go mod download\ngo build ./... || true",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "go",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\ngotestsum --junitfile /testbed/junit.xml ./...",
+   "variant": "gotestsum"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\ngotestsum --junitfile /testbed/junit.xml ./...\n"
+ },
+ "go-sub": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\n(cd go && go mod download)\n(cd go && go build ./... || true)\n",
+  "dockerfile": "FROM --platform=linux/amd64 rewive/swe-mera-golang:latest\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "rewive/swe-mera-golang:latest",
+   "build": "(cd go && go mod download)\n(cd go && go build ./... || true)",
+   "lang": "go",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\n(cd go && gotestsum --junitfile /testbed/junit.xml ./...)",
+   "variant": "gotestsum"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "rewive/swe-mera-golang:latest",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "(cd go && go mod download)\n(cd go && go build ./... || true)",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "go",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\n(cd go && gotestsum --junitfile /testbed/junit.xml ./...)",
+   "variant": "gotestsum"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\n(cd go && gotestsum --junitfile /testbed/junit.xml ./...)\n"
+ },
+ "java-gradle": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\ngradle --no-daemon -q testClasses || gradle --no-daemon -q classes\n",
+  "dockerfile": "FROM --platform=linux/amd64 rewive/swe-mera-java:v2stability\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "rewive/swe-mera-java:v2stability",
+   "build": "gradle --no-daemon -q testClasses || gradle --no-daemon -q classes",
+   "lang": "java",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\nfind . -path '*/build/test-results/*' -name 'TEST-*.xml' -delete\ngradle --no-daemon --continue test || true\nfind . -path '*/build/test-results/*' -name 'TEST-*.xml' | python3 /opt/swemera/merge_junit.py /testbed/junit.xml -",
+   "variant": "gradle"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "rewive/swe-mera-java:v2stability",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "gradle --no-daemon -q testClasses || gradle --no-daemon -q classes",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "java",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\nfind . -path '*/build/test-results/*' -name 'TEST-*.xml' -delete\ngradle --no-daemon --continue test || true\nfind . -path '*/build/test-results/*' -name 'TEST-*.xml' | python3 /opt/swemera/merge_junit.py /testbed/junit.xml -",
+   "variant": "gradle"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\nfind . -path '*/build/test-results/*' -name 'TEST-*.xml' -delete\ngradle --no-daemon --continue test || true\nfind . -path '*/build/test-results/*' -name 'TEST-*.xml' | python3 /opt/swemera/merge_junit.py /testbed/junit.xml -\n"
+ },
+ "java-maven": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\nmvn -B -ntp -q -DskipTests -Dmaven.javadoc.skip=true -Dgpg.skip -Drat.skip=true -Dcheckstyle.skip=true -Dspotless.check.skip=true -Denforcer.skip=true install || mvn -B -ntp -q -DskipTests test-compile\n",
+  "dockerfile": "FROM --platform=linux/amd64 rewive/swe-mera-java:v2stability\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "rewive/swe-mera-java:v2stability",
+   "build": "mvn -B -ntp -q -DskipTests -Dmaven.javadoc.skip=true -Dgpg.skip -Drat.skip=true -Dcheckstyle.skip=true -Dspotless.check.skip=true -Denforcer.skip=true install || mvn -B -ntp -q -DskipTests test-compile",
+   "lang": "java",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\nfind . -path '*/surefire-reports/TEST-*.xml' -delete\nmvn -B -ntp -fae -Dmaven.test.failure.ignore=true -Dcheckstyle.skip=true -Drat.skip=true -Denforcer.skip=true -Dspotless.check.skip=true test\nfind . -path '*/surefire-reports/TEST-*.xml' | python3 /opt/swemera/merge_junit.py /testbed/junit.xml -",
+   "variant": "maven"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "rewive/swe-mera-java:v2stability",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "mvn -B -ntp -q -DskipTests -Dmaven.javadoc.skip=true -Dgpg.skip -Drat.skip=true -Dcheckstyle.skip=true -Dspotless.check.skip=true -Denforcer.skip=true install || mvn -B -ntp -q -DskipTests test-compile",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "java",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\nfind . -path '*/surefire-reports/TEST-*.xml' -delete\nmvn -B -ntp -fae -Dmaven.test.failure.ignore=true -Dcheckstyle.skip=true -Drat.skip=true -Denforcer.skip=true -Dspotless.check.skip=true test\nfind . -path '*/surefire-reports/TEST-*.xml' | python3 /opt/swemera/merge_junit.py /testbed/junit.xml -",
+   "variant": "maven"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\nfind . -path '*/surefire-reports/TEST-*.xml' -delete\nmvn -B -ntp -fae -Dmaven.test.failure.ignore=true -Dcheckstyle.skip=true -Drat.skip=true -Denforcer.skip=true -Dspotless.check.skip=true test\nfind . -path '*/surefire-reports/TEST-*.xml' | python3 /opt/swemera/merge_junit.py /testbed/junit.xml -\n"
+ },
+ "js-mocha": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\nnpx --yes yarn@1.22.22 install --frozen-lockfile --ignore-engines || npx --yes yarn@1.22.22 install --ignore-engines\nmkdir -p /opt/swemera/reporters && npm install --prefix /opt/swemera/reporters --no-audit --no-fund --legacy-peer-deps mocha-junit-reporter@2.2.1 || exit 1\n",
+  "dockerfile": "FROM --platform=linux/amd64 rewive/swe-mera-javascript:v3\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "rewive/swe-mera-javascript:v3",
+   "build": "npx --yes yarn@1.22.22 install --frozen-lockfile --ignore-engines || npx --yes yarn@1.22.22 install --ignore-engines\nmkdir -p /opt/swemera/reporters && npm install --prefix /opt/swemera/reporters --no-audit --no-fund --legacy-peer-deps mocha-junit-reporter@2.2.1 || exit 1",
+   "lang": "javascript",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\nNODE_PATH=/opt/swemera/reporters/node_modules:$(node -p 'p=require(\"path\");p.dirname(p.dirname(require.resolve(\"mocha/package.json\")))' 2>/dev/null) npx mocha test --reporter mocha-junit-reporter --reporter-options mochaFile=/testbed/junit.xml",
+   "variant": "mocha"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "rewive/swe-mera-javascript:v3",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "npx --yes yarn@1.22.22 install --frozen-lockfile --ignore-engines || npx --yes yarn@1.22.22 install --ignore-engines\nmkdir -p /opt/swemera/reporters && npm install --prefix /opt/swemera/reporters --no-audit --no-fund --legacy-peer-deps mocha-junit-reporter@2.2.1 || exit 1",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "javascript",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\nNODE_PATH=/opt/swemera/reporters/node_modules:$(node -p 'p=require(\"path\");p.dirname(p.dirname(require.resolve(\"mocha/package.json\")))' 2>/dev/null) npx mocha test --reporter mocha-junit-reporter --reporter-options mochaFile=/testbed/junit.xml",
+   "variant": "mocha"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\nNODE_PATH=/opt/swemera/reporters/node_modules:$(node -p 'p=require(\"path\");p.dirname(p.dirname(require.resolve(\"mocha/package.json\")))' 2>/dev/null) npx mocha test --reporter mocha-junit-reporter --reporter-options mochaFile=/testbed/junit.xml\n"
+ },
+ "kotlin": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\ngradle --no-daemon -q testClasses || gradle --no-daemon -q classes\n",
+  "dockerfile": "FROM --platform=linux/amd64 rewive/swe-mera-java:v2stability\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "rewive/swe-mera-java:v2stability",
+   "build": "gradle --no-daemon -q testClasses || gradle --no-daemon -q classes",
+   "lang": "kotlin",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\nfind . -path '*/build/test-results/*' -name 'TEST-*.xml' -delete\ngradle --no-daemon --continue test || true\nfind . -path '*/build/test-results/*' -name 'TEST-*.xml' | python3 /opt/swemera/merge_junit.py /testbed/junit.xml -",
+   "variant": "gradle"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "rewive/swe-mera-java:v2stability",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "gradle --no-daemon -q testClasses || gradle --no-daemon -q classes",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "kotlin",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\nfind . -path '*/build/test-results/*' -name 'TEST-*.xml' -delete\ngradle --no-daemon --continue test || true\nfind . -path '*/build/test-results/*' -name 'TEST-*.xml' | python3 /opt/swemera/merge_junit.py /testbed/junit.xml -",
+   "variant": "gradle"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\nfind . -path '*/build/test-results/*' -name 'TEST-*.xml' -delete\ngradle --no-daemon --continue test || true\nfind . -path '*/build/test-results/*' -name 'TEST-*.xml' | python3 /opt/swemera/merge_junit.py /testbed/junit.xml -\n"
+ },
+ "php": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\ngit config --global --add safe.directory /testbed || true\ncomposer install --no-interaction --prefer-dist --no-progress -q --ignore-platform-reqs || composer install --no-interaction --prefer-dist --no-progress -q --ignore-platform-reqs --no-scripts\n",
+  "dockerfile": "FROM --platform=linux/amd64 rewive/swe-mera-php:8.3\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "rewive/swe-mera-php:8.3",
+   "build": "git config --global --add safe.directory /testbed || true\ncomposer install --no-interaction --prefer-dist --no-progress -q --ignore-platform-reqs || composer install --no-interaction --prefer-dist --no-progress -q --ignore-platform-reqs --no-scripts",
+   "lang": "php",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\nvendor/bin/phpunit -c phpunit.xml --no-coverage --colors=never --log-junit /testbed/junit.xml",
+   "variant": "phpunit"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "rewive/swe-mera-php:8.3",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "git config --global --add safe.directory /testbed || true\ncomposer install --no-interaction --prefer-dist --no-progress -q --ignore-platform-reqs || composer install --no-interaction --prefer-dist --no-progress -q --ignore-platform-reqs --no-scripts",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "php",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\nvendor/bin/phpunit -c phpunit.xml --no-coverage --colors=never --log-junit /testbed/junit.xml",
+   "variant": "phpunit"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\nvendor/bin/phpunit -c phpunit.xml --no-coverage --colors=never --log-junit /testbed/junit.xml\n"
+ },
+ "python": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\nbuild_py() {\n  $PIP pytest || return 1\n  HAVE=0\n  for f in requirements-dev.txt requirements_dev.txt requirements-test.txt requirements_test.txt requirements/test.txt requirements/tests.txt requirements/dev.txt test-requirements.txt dev-requirements.txt; do\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || return 1; HAVE=1; fi\n  done\n  # test requirements kept next to the tests or in a requirements/ directory (best effort; heavy optional-library lists skipped)\n  for f in tests/requirements*.txt test/requirements*.txt requirements/*test*.txt requirements/*dev*.txt requirements/*tools*.txt; do\n    case \"$f\" in *libraries*|*docs*|*lint*) continue;; esac\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || true; HAVE=1; fi\n  done\n  if [ -f requirements.txt ]; then $PIP -r requirements.txt || true; HAVE=1; fi\n  if [ -f pyproject.toml ] || [ -f setup.py ] || [ -f setup.cfg ]; then\n    # applications (flat layout, no version) cannot be pip-installed; with requirement files the tests run from the source tree\n    $PIP -e \".[test,tests,testing,dev]\" || $PIP -e . || [ \"$HAVE\" = 1 ] || return 1\n  fi\n  if [ -f pyproject.toml ]; then\n    # test-like extras and PEP 735 dependency groups (names containing test/tests/testing/dev/ci as a word)\n    EX=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\",\".join(k for k in (d.get(\"project\",{}).get(\"optional-dependencies\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    GR=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\" \".join(k for k in (d.get(\"dependency-groups\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    if [ -n \"$EX\" ]; then $PIP -e \".[$EX]\" || true; fi\n    for g in $GR; do $PIP --group \"pyproject.toml:$g\" || true; done\n  fi\n}\nCUT=\"2025-04-30T20:05:04Z\"\nif pip install -q uv; then\n  export UV_EXCLUDE_NEWER=\"$CUT\"\n  if [ -n \"${PIP_CONSTRAINT:-}\" ]; then export UV_CONSTRAINT=\"$PIP_CONSTRAINT\"; fi\n  PIP=\"uv pip install -q --system\"\n  LATE=$(date -u -d \"$CUT + 183 days\" +%Y-%m-%dT%H:%M:%SZ)\n  build_py || { echo \"swemera: install as of $CUT failed, retrying as of $LATE (dev dependencies of the base commit)\" >&2; export UV_EXCLUDE_NEWER=\"$LATE\"; build_py; } || { echo \"swemera: pinned installs failed, retrying with plain pip\" >&2; unset UV_EXCLUDE_NEWER UV_CONSTRAINT; PIP=\"pip install -q\"; build_py || exit 1; }\nelse\n  PIP=\"pip install -q\"; build_py || exit 1\nfi\n",
+  "dockerfile": "FROM --platform=linux/amd64 python:3.11\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "python:3.11",
+   "build": "build_py() {\n  $PIP pytest || return 1\n  HAVE=0\n  for f in requirements-dev.txt requirements_dev.txt requirements-test.txt requirements_test.txt requirements/test.txt requirements/tests.txt requirements/dev.txt test-requirements.txt dev-requirements.txt; do\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || return 1; HAVE=1; fi\n  done\n  # test requirements kept next to the tests or in a requirements/ directory (best effort; heavy optional-library lists skipped)\n  for f in tests/requirements*.txt test/requirements*.txt requirements/*test*.txt requirements/*dev*.txt requirements/*tools*.txt; do\n    case \"$f\" in *libraries*|*docs*|*lint*) continue;; esac\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || true; HAVE=1; fi\n  done\n  if [ -f requirements.txt ]; then $PIP -r requirements.txt || true; HAVE=1; fi\n  if [ -f pyproject.toml ] || [ -f setup.py ] || [ -f setup.cfg ]; then\n    # applications (flat layout, no version) cannot be pip-installed; with requirement files the tests run from the source tree\n    $PIP -e \".[test,tests,testing,dev]\" || $PIP -e . || [ \"$HAVE\" = 1 ] || return 1\n  fi\n  if [ -f pyproject.toml ]; then\n    # test-like extras and PEP 735 dependency groups (names containing test/tests/testing/dev/ci as a word)\n    EX=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\",\".join(k for k in (d.get(\"project\",{}).get(\"optional-dependencies\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    GR=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\" \".join(k for k in (d.get(\"dependency-groups\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    if [ -n \"$EX\" ]; then $PIP -e \".[$EX]\" || true; fi\n    for g in $GR; do $PIP --group \"pyproject.toml:$g\" || true; done\n  fi\n}\nCUT=\"2025-04-30T20:05:04Z\"\nif pip install -q uv; then\n  export UV_EXCLUDE_NEWER=\"$CUT\"\n  if [ -n \"${PIP_CONSTRAINT:-}\" ]; then export UV_CONSTRAINT=\"$PIP_CONSTRAINT\"; fi\n  PIP=\"uv pip install -q --system\"\n  LATE=$(date -u -d \"$CUT + 183 days\" +%Y-%m-%dT%H:%M:%SZ)\n  build_py || { echo \"swemera: install as of $CUT failed, retrying as of $LATE (dev dependencies of the base commit)\" >&2; export UV_EXCLUDE_NEWER=\"$LATE\"; build_py; } || { echo \"swemera: pinned installs failed, retrying with plain pip\" >&2; unset UV_EXCLUDE_NEWER UV_CONSTRAINT; PIP=\"pip install -q\"; build_py || exit 1; }\nelse\n  PIP=\"pip install -q\"; build_py || exit 1\nfi",
+   "lang": "python",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\npython -m pytest --junit-xml=/testbed/junit.xml",
+   "variant": "pytest+pin"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "python:3.11",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "build_py() {\n  $PIP pytest || return 1\n  HAVE=0\n  for f in requirements-dev.txt requirements_dev.txt requirements-test.txt requirements_test.txt requirements/test.txt requirements/tests.txt requirements/dev.txt test-requirements.txt dev-requirements.txt; do\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || return 1; HAVE=1; fi\n  done\n  # test requirements kept next to the tests or in a requirements/ directory (best effort; heavy optional-library lists skipped)\n  for f in tests/requirements*.txt test/requirements*.txt requirements/*test*.txt requirements/*dev*.txt requirements/*tools*.txt; do\n    case \"$f\" in *libraries*|*docs*|*lint*) continue;; esac\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || true; HAVE=1; fi\n  done\n  if [ -f requirements.txt ]; then $PIP -r requirements.txt || true; HAVE=1; fi\n  if [ -f pyproject.toml ] || [ -f setup.py ] || [ -f setup.cfg ]; then\n    # applications (flat layout, no version) cannot be pip-installed; with requirement files the tests run from the source tree\n    $PIP -e \".[test,tests,testing,dev]\" || $PIP -e . || [ \"$HAVE\" = 1 ] || return 1\n  fi\n  if [ -f pyproject.toml ]; then\n    # test-like extras and PEP 735 dependency groups (names containing test/tests/testing/dev/ci as a word)\n    EX=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\",\".join(k for k in (d.get(\"project\",{}).get(\"optional-dependencies\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    GR=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\" \".join(k for k in (d.get(\"dependency-groups\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    if [ -n \"$EX\" ]; then $PIP -e \".[$EX]\" || true; fi\n    for g in $GR; do $PIP --group \"pyproject.toml:$g\" || true; done\n  fi\n}\nCUT=\"2025-04-30T20:05:04Z\"\nif pip install -q uv; then\n  export UV_EXCLUDE_NEWER=\"$CUT\"\n  if [ -n \"${PIP_CONSTRAINT:-}\" ]; then export UV_CONSTRAINT=\"$PIP_CONSTRAINT\"; fi\n  PIP=\"uv pip install -q --system\"\n  LATE=$(date -u -d \"$CUT + 183 days\" +%Y-%m-%dT%H:%M:%SZ)\n  build_py || { echo \"swemera: install as of $CUT failed, retrying as of $LATE (dev dependencies of the base commit)\" >&2; export UV_EXCLUDE_NEWER=\"$LATE\"; build_py; } || { echo \"swemera: pinned installs failed, retrying with plain pip\" >&2; unset UV_EXCLUDE_NEWER UV_CONSTRAINT; PIP=\"pip install -q\"; build_py || exit 1; }\nelse\n  PIP=\"pip install -q\"; build_py || exit 1\nfi",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "python",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\npython -m pytest --junit-xml=/testbed/junit.xml",
+   "variant": "pytest+pin"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\npython -m pytest --junit-xml=/testbed/junit.xml\n"
+ },
+ "python-plain": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\nbuild_py() {\n  $PIP pytest || return 1\n  HAVE=0\n  for f in requirements-dev.txt requirements_dev.txt requirements-test.txt requirements_test.txt requirements/test.txt requirements/tests.txt requirements/dev.txt test-requirements.txt dev-requirements.txt; do\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || return 1; HAVE=1; fi\n  done\n  # test requirements kept next to the tests or in a requirements/ directory (best effort; heavy optional-library lists skipped)\n  for f in tests/requirements*.txt test/requirements*.txt requirements/*test*.txt requirements/*dev*.txt requirements/*tools*.txt; do\n    case \"$f\" in *libraries*|*docs*|*lint*) continue;; esac\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || true; HAVE=1; fi\n  done\n  if [ -f requirements.txt ]; then $PIP -r requirements.txt || true; HAVE=1; fi\n  if [ -f pyproject.toml ] || [ -f setup.py ] || [ -f setup.cfg ]; then\n    # applications (flat layout, no version) cannot be pip-installed; with requirement files the tests run from the source tree\n    $PIP -e \".[test,tests,testing,dev]\" || $PIP -e . || [ \"$HAVE\" = 1 ] || return 1\n  fi\n  if [ -f pyproject.toml ]; then\n    # test-like extras and PEP 735 dependency groups (names containing test/tests/testing/dev/ci as a word)\n    EX=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\",\".join(k for k in (d.get(\"project\",{}).get(\"optional-dependencies\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    GR=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\" \".join(k for k in (d.get(\"dependency-groups\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    if [ -n \"$EX\" ]; then $PIP -e \".[$EX]\" || true; fi\n    for g in $GR; do $PIP --group \"pyproject.toml:$g\" || true; done\n  fi\n}\nPIP=\"pip install -q\"\nbuild_py || exit 1\n",
+  "dockerfile": "FROM --platform=linux/amd64 python:3.11\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "python:3.11",
+   "build": "build_py() {\n  $PIP pytest || return 1\n  HAVE=0\n  for f in requirements-dev.txt requirements_dev.txt requirements-test.txt requirements_test.txt requirements/test.txt requirements/tests.txt requirements/dev.txt test-requirements.txt dev-requirements.txt; do\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || return 1; HAVE=1; fi\n  done\n  # test requirements kept next to the tests or in a requirements/ directory (best effort; heavy optional-library lists skipped)\n  for f in tests/requirements*.txt test/requirements*.txt requirements/*test*.txt requirements/*dev*.txt requirements/*tools*.txt; do\n    case \"$f\" in *libraries*|*docs*|*lint*) continue;; esac\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || true; HAVE=1; fi\n  done\n  if [ -f requirements.txt ]; then $PIP -r requirements.txt || true; HAVE=1; fi\n  if [ -f pyproject.toml ] || [ -f setup.py ] || [ -f setup.cfg ]; then\n    # applications (flat layout, no version) cannot be pip-installed; with requirement files the tests run from the source tree\n    $PIP -e \".[test,tests,testing,dev]\" || $PIP -e . || [ \"$HAVE\" = 1 ] || return 1\n  fi\n  if [ -f pyproject.toml ]; then\n    # test-like extras and PEP 735 dependency groups (names containing test/tests/testing/dev/ci as a word)\n    EX=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\",\".join(k for k in (d.get(\"project\",{}).get(\"optional-dependencies\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    GR=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\" \".join(k for k in (d.get(\"dependency-groups\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    if [ -n \"$EX\" ]; then $PIP -e \".[$EX]\" || true; fi\n    for g in $GR; do $PIP --group \"pyproject.toml:$g\" || true; done\n  fi\n}\nPIP=\"pip install -q\"\nbuild_py || exit 1",
+   "lang": "python",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\npython -m pytest --junit-xml=/testbed/junit.xml",
+   "variant": "pytest"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "python:3.11",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "build_py() {\n  $PIP pytest || return 1\n  HAVE=0\n  for f in requirements-dev.txt requirements_dev.txt requirements-test.txt requirements_test.txt requirements/test.txt requirements/tests.txt requirements/dev.txt test-requirements.txt dev-requirements.txt; do\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || return 1; HAVE=1; fi\n  done\n  # test requirements kept next to the tests or in a requirements/ directory (best effort; heavy optional-library lists skipped)\n  for f in tests/requirements*.txt test/requirements*.txt requirements/*test*.txt requirements/*dev*.txt requirements/*tools*.txt; do\n    case \"$f\" in *libraries*|*docs*|*lint*) continue;; esac\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || true; HAVE=1; fi\n  done\n  if [ -f requirements.txt ]; then $PIP -r requirements.txt || true; HAVE=1; fi\n  if [ -f pyproject.toml ] || [ -f setup.py ] || [ -f setup.cfg ]; then\n    # applications (flat layout, no version) cannot be pip-installed; with requirement files the tests run from the source tree\n    $PIP -e \".[test,tests,testing,dev]\" || $PIP -e . || [ \"$HAVE\" = 1 ] || return 1\n  fi\n  if [ -f pyproject.toml ]; then\n    # test-like extras and PEP 735 dependency groups (names containing test/tests/testing/dev/ci as a word)\n    EX=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\",\".join(k for k in (d.get(\"project\",{}).get(\"optional-dependencies\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    GR=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\" \".join(k for k in (d.get(\"dependency-groups\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    if [ -n \"$EX\" ]; then $PIP -e \".[$EX]\" || true; fi\n    for g in $GR; do $PIP --group \"pyproject.toml:$g\" || true; done\n  fi\n}\nPIP=\"pip install -q\"\nbuild_py || exit 1",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "python",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\npython -m pytest --junit-xml=/testbed/junit.xml",
+   "variant": "pytest"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\npython -m pytest --junit-xml=/testbed/junit.xml\n"
+ },
+ "python-scoped": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\nbuild_py() {\n  $PIP pytest || return 1\n  HAVE=0\n  for f in requirements-dev.txt requirements_dev.txt requirements-test.txt requirements_test.txt requirements/test.txt requirements/tests.txt requirements/dev.txt test-requirements.txt dev-requirements.txt; do\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || return 1; HAVE=1; fi\n  done\n  # test requirements kept next to the tests or in a requirements/ directory (best effort; heavy optional-library lists skipped)\n  for f in tests/requirements*.txt test/requirements*.txt requirements/*test*.txt requirements/*dev*.txt requirements/*tools*.txt; do\n    case \"$f\" in *libraries*|*docs*|*lint*) continue;; esac\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || true; HAVE=1; fi\n  done\n  if [ -f requirements.txt ]; then $PIP -r requirements.txt || true; HAVE=1; fi\n  if [ -f pyproject.toml ] || [ -f setup.py ] || [ -f setup.cfg ]; then\n    # applications (flat layout, no version) cannot be pip-installed; with requirement files the tests run from the source tree\n    $PIP -e \".[test,tests,testing,dev]\" || $PIP -e . || [ \"$HAVE\" = 1 ] || return 1\n  fi\n  if [ -f pyproject.toml ]; then\n    # test-like extras and PEP 735 dependency groups (names containing test/tests/testing/dev/ci as a word)\n    EX=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\",\".join(k for k in (d.get(\"project\",{}).get(\"optional-dependencies\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    GR=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\" \".join(k for k in (d.get(\"dependency-groups\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    if [ -n \"$EX\" ]; then $PIP -e \".[$EX]\" || true; fi\n    for g in $GR; do $PIP --group \"pyproject.toml:$g\" || true; done\n  fi\n}\nPIP=\"pip install -q\"\nbuild_py || exit 1\n",
+  "dockerfile": "FROM --platform=linux/amd64 python:3.11\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "python:3.11",
+   "build": "build_py() {\n  $PIP pytest || return 1\n  HAVE=0\n  for f in requirements-dev.txt requirements_dev.txt requirements-test.txt requirements_test.txt requirements/test.txt requirements/tests.txt requirements/dev.txt test-requirements.txt dev-requirements.txt; do\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || return 1; HAVE=1; fi\n  done\n  # test requirements kept next to the tests or in a requirements/ directory (best effort; heavy optional-library lists skipped)\n  for f in tests/requirements*.txt test/requirements*.txt requirements/*test*.txt requirements/*dev*.txt requirements/*tools*.txt; do\n    case \"$f\" in *libraries*|*docs*|*lint*) continue;; esac\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || true; HAVE=1; fi\n  done\n  if [ -f requirements.txt ]; then $PIP -r requirements.txt || true; HAVE=1; fi\n  if [ -f pyproject.toml ] || [ -f setup.py ] || [ -f setup.cfg ]; then\n    # applications (flat layout, no version) cannot be pip-installed; with requirement files the tests run from the source tree\n    $PIP -e \".[test,tests,testing,dev]\" || $PIP -e . || [ \"$HAVE\" = 1 ] || return 1\n  fi\n  if [ -f pyproject.toml ]; then\n    # test-like extras and PEP 735 dependency groups (names containing test/tests/testing/dev/ci as a word)\n    EX=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\",\".join(k for k in (d.get(\"project\",{}).get(\"optional-dependencies\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    GR=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\" \".join(k for k in (d.get(\"dependency-groups\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    if [ -n \"$EX\" ]; then $PIP -e \".[$EX]\" || true; fi\n    for g in $GR; do $PIP --group \"pyproject.toml:$g\" || true; done\n  fi\n}\nPIP=\"pip install -q\"\nbuild_py || exit 1",
+   "lang": "python",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\npython -m pytest --junit-xml=/testbed/junit.xml tests/test_a.py",
+   "variant": "pytest+scoped"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "python:3.11",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "build_py() {\n  $PIP pytest || return 1\n  HAVE=0\n  for f in requirements-dev.txt requirements_dev.txt requirements-test.txt requirements_test.txt requirements/test.txt requirements/tests.txt requirements/dev.txt test-requirements.txt dev-requirements.txt; do\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || return 1; HAVE=1; fi\n  done\n  # test requirements kept next to the tests or in a requirements/ directory (best effort; heavy optional-library lists skipped)\n  for f in tests/requirements*.txt test/requirements*.txt requirements/*test*.txt requirements/*dev*.txt requirements/*tools*.txt; do\n    case \"$f\" in *libraries*|*docs*|*lint*) continue;; esac\n    if [ -f \"$f\" ]; then $PIP -r \"$f\" || true; HAVE=1; fi\n  done\n  if [ -f requirements.txt ]; then $PIP -r requirements.txt || true; HAVE=1; fi\n  if [ -f pyproject.toml ] || [ -f setup.py ] || [ -f setup.cfg ]; then\n    # applications (flat layout, no version) cannot be pip-installed; with requirement files the tests run from the source tree\n    $PIP -e \".[test,tests,testing,dev]\" || $PIP -e . || [ \"$HAVE\" = 1 ] || return 1\n  fi\n  if [ -f pyproject.toml ]; then\n    # test-like extras and PEP 735 dependency groups (names containing test/tests/testing/dev/ci as a word)\n    EX=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\",\".join(k for k in (d.get(\"project\",{}).get(\"optional-dependencies\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    GR=$(python3 -c 'import tomllib;d=tomllib.load(open(\"pyproject.toml\",\"rb\"));w={\"test\",\"tests\",\"testing\",\"dev\",\"ci\"};print(\" \".join(k for k in (d.get(\"dependency-groups\") or {}) if w & set(k.lower().replace(\"_\",\"-\").split(\"-\"))))' 2>/dev/null || true)\n    if [ -n \"$EX\" ]; then $PIP -e \".[$EX]\" || true; fi\n    for g in $GR; do $PIP --group \"pyproject.toml:$g\" || true; done\n  fi\n}\nPIP=\"pip install -q\"\nbuild_py || exit 1",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "python",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\npython -m pytest --junit-xml=/testbed/junit.xml tests/test_a.py",
+   "variant": "pytest+scoped"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\npython -m pytest --junit-xml=/testbed/junit.xml tests/test_a.py\n"
+ },
+ "ruby": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\nfor t in config/*.yml.tmpl config/*.yml.sample config/*.yml.example config/*.rb.sample config/*.rb.example; do [ -f \"$t\" ] && [ ! -e \"${t%.*}\" ] && cp \"$t\" \"${t%.*}\"; done; true\nif [ ! -f Gemfile ]; then { echo 'source \"https://rubygems.org\"'; echo gemspec; echo 'gem \"rake\"'; echo 'gem \"rspec\"'; } > Gemfile; fi\nGEMS='bundle install --jobs 4 --retry 3'\nswemera_bundle() {\n  local i g\n  for i in 1 2 3 4 5 6; do\n    $GEMS > /tmp/swemera_bi.log 2>&1 && { cat /tmp/swemera_bi.log; return 0; }\n    cat /tmp/swemera_bi.log\n    g=$(sed -n 's/.*An error occurred while installing \\([^ ]*\\) (.*/\\1/p' /tmp/swemera_bi.log | head -1)\n    [ -n \"$g\" ] && [ -f Gemfile.lock ] || return 1\n    echo \"swemera: bundle install failed on $g, updating only that gem\" >&2\n    bundle update --conservative \"$g\" > /tmp/swemera_bu.log 2>&1 && { cat /tmp/swemera_bu.log; return 0; }\n    cat /tmp/swemera_bu.log\n  done\n  return 1\n}\nswemera_bundle || { echo 'swemera: bundle install failed, retrying without Gemfile.lock' >&2; rm -f Gemfile.lock\n  [ -z \"$SWEMERA_GEM_CAPS\" ] || RUBYOPT=\"-r/opt/swemera/ruby/gemcap.rb\" bundle lock >/dev/null 2>&1 || true; $GEMS; } || exit 1\ngem install --no-document --install-dir /opt/swemera/gems rspec_junit_formatter -v 0.6.0 || exit 1\n",
+  "dockerfile": "FROM --platform=linux/amd64 rewive/swe-mera-ruby:latest\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "rewive/swe-mera-ruby:latest",
+   "build": "for t in config/*.yml.tmpl config/*.yml.sample config/*.yml.example config/*.rb.sample config/*.rb.example; do [ -f \"$t\" ] && [ ! -e \"${t%.*}\" ] && cp \"$t\" \"${t%.*}\"; done; true\nif [ ! -f Gemfile ]; then { echo 'source \"https://rubygems.org\"'; echo gemspec; echo 'gem \"rake\"'; echo 'gem \"rspec\"'; } > Gemfile; fi\nGEMS='bundle install --jobs 4 --retry 3'\nswemera_bundle() {\n  local i g\n  for i in 1 2 3 4 5 6; do\n    $GEMS > /tmp/swemera_bi.log 2>&1 && { cat /tmp/swemera_bi.log; return 0; }\n    cat /tmp/swemera_bi.log\n    g=$(sed -n 's/.*An error occurred while installing \\([^ ]*\\) (.*/\\1/p' /tmp/swemera_bi.log | head -1)\n    [ -n \"$g\" ] && [ -f Gemfile.lock ] || return 1\n    echo \"swemera: bundle install failed on $g, updating only that gem\" >&2\n    bundle update --conservative \"$g\" > /tmp/swemera_bu.log 2>&1 && { cat /tmp/swemera_bu.log; return 0; }\n    cat /tmp/swemera_bu.log\n  done\n  return 1\n}\nswemera_bundle || { echo 'swemera: bundle install failed, retrying without Gemfile.lock' >&2; rm -f Gemfile.lock\n  [ -z \"$SWEMERA_GEM_CAPS\" ] || RUBYOPT=\"-r/opt/swemera/ruby/gemcap.rb\" bundle lock >/dev/null 2>&1 || true; $GEMS; } || exit 1\ngem install --no-document --install-dir /opt/swemera/gems rspec_junit_formatter -v 0.6.0 || exit 1",
+   "lang": "ruby",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\nfor t in config/*.yml.tmpl config/*.yml.sample config/*.yml.example config/*.rb.sample config/*.rb.example; do [ -f \"$t\" ] && [ ! -e \"${t%.*}\" ] && cp \"$t\" \"${t%.*}\"; done; true\nexport RUBYLIB=\"$(ls -d /opt/swemera/gems/gems/rspec_junit_formatter-*/lib | head -1)${RUBYLIB:+:$RUBYLIB}\"\nbundle exec rspec -r rspec_junit_formatter --format progress --format RspecJunitFormatter --out /testbed/junit.xml || true",
+   "variant": "rspec"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "rewive/swe-mera-ruby:latest",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "for t in config/*.yml.tmpl config/*.yml.sample config/*.yml.example config/*.rb.sample config/*.rb.example; do [ -f \"$t\" ] && [ ! -e \"${t%.*}\" ] && cp \"$t\" \"${t%.*}\"; done; true\nif [ ! -f Gemfile ]; then { echo 'source \"https://rubygems.org\"'; echo gemspec; echo 'gem \"rake\"'; echo 'gem \"rspec\"'; } > Gemfile; fi\nGEMS='bundle install --jobs 4 --retry 3'\nswemera_bundle() {\n  local i g\n  for i in 1 2 3 4 5 6; do\n    $GEMS > /tmp/swemera_bi.log 2>&1 && { cat /tmp/swemera_bi.log; return 0; }\n    cat /tmp/swemera_bi.log\n    g=$(sed -n 's/.*An error occurred while installing \\([^ ]*\\) (.*/\\1/p' /tmp/swemera_bi.log | head -1)\n    [ -n \"$g\" ] && [ -f Gemfile.lock ] || return 1\n    echo \"swemera: bundle install failed on $g, updating only that gem\" >&2\n    bundle update --conservative \"$g\" > /tmp/swemera_bu.log 2>&1 && { cat /tmp/swemera_bu.log; return 0; }\n    cat /tmp/swemera_bu.log\n  done\n  return 1\n}\nswemera_bundle || { echo 'swemera: bundle install failed, retrying without Gemfile.lock' >&2; rm -f Gemfile.lock\n  [ -z \"$SWEMERA_GEM_CAPS\" ] || RUBYOPT=\"-r/opt/swemera/ruby/gemcap.rb\" bundle lock >/dev/null 2>&1 || true; $GEMS; } || exit 1\ngem install --no-document --install-dir /opt/swemera/gems rspec_junit_formatter -v 0.6.0 || exit 1",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "ruby",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\nfor t in config/*.yml.tmpl config/*.yml.sample config/*.yml.example config/*.rb.sample config/*.rb.example; do [ -f \"$t\" ] && [ ! -e \"${t%.*}\" ] && cp \"$t\" \"${t%.*}\"; done; true\nexport RUBYLIB=\"$(ls -d /opt/swemera/gems/gems/rspec_junit_formatter-*/lib | head -1)${RUBYLIB:+:$RUBYLIB}\"\nbundle exec rspec -r rspec_junit_formatter --format progress --format RspecJunitFormatter --out /testbed/junit.xml || true",
+   "variant": "rspec"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\nfor t in config/*.yml.tmpl config/*.yml.sample config/*.yml.example config/*.rb.sample config/*.rb.example; do [ -f \"$t\" ] && [ ! -e \"${t%.*}\" ] && cp \"$t\" \"${t%.*}\"; done; true\nexport RUBYLIB=\"$(ls -d /opt/swemera/gems/gems/rspec_junit_formatter-*/lib | head -1)${RUBYLIB:+:$RUBYLIB}\"\nbundle exec rspec -r rspec_junit_formatter --format progress --format RspecJunitFormatter --out /testbed/junit.xml || true\n"
+ },
+ "rust": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\nexport CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback\ncargo fetch || true\nswemera_cargo() {\n  local i c\n  for i in 1 2 3 4 5 6; do\n    cargo test --no-run --workspace --all-targets > /tmp/swemera_cb.log 2>&1 && { cat /tmp/swemera_cb.log; return 0; }\n    cat /tmp/swemera_cb.log\n    c=$(sed 's/\\x1b\\[[0-9;]*m//g' /tmp/swemera_cb.log | sed -n 's/.*could not compile `\\([^`]*\\)`.*/\\1/p' | head -1)\n    [ -n \"$c\" ] && [ -f Cargo.lock ] && cp Cargo.lock /tmp/swemera_lock.bak || return 1\n    cargo update -p \"$c\" > /tmp/swemera_cu.log 2>&1 || { cat /tmp/swemera_cu.log; return 1; }\n    if cmp -s Cargo.lock /tmp/swemera_lock.bak; then\n      CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=allow cargo update -p \"$c\" > /tmp/swemera_cu.log 2>&1 || { cat /tmp/swemera_cu.log; return 1; }\n      cmp -s Cargo.lock /tmp/swemera_lock.bak && return 1\n    fi\n    echo \"swemera: compile of $c failed, updated only that crate in Cargo.lock\" >&2\n  done\n  return 1\n}\nswemera_cargo || cargo test --no-run --workspace || true\n",
+  "dockerfile": "FROM --platform=linux/amd64 rewive/swe-mera-rust:v3\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "rewive/swe-mera-rust:v3",
+   "build": "export CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback\ncargo fetch || true\nswemera_cargo() {\n  local i c\n  for i in 1 2 3 4 5 6; do\n    cargo test --no-run --workspace --all-targets > /tmp/swemera_cb.log 2>&1 && { cat /tmp/swemera_cb.log; return 0; }\n    cat /tmp/swemera_cb.log\n    c=$(sed 's/\\x1b\\[[0-9;]*m//g' /tmp/swemera_cb.log | sed -n 's/.*could not compile `\\([^`]*\\)`.*/\\1/p' | head -1)\n    [ -n \"$c\" ] && [ -f Cargo.lock ] && cp Cargo.lock /tmp/swemera_lock.bak || return 1\n    cargo update -p \"$c\" > /tmp/swemera_cu.log 2>&1 || { cat /tmp/swemera_cu.log; return 1; }\n    if cmp -s Cargo.lock /tmp/swemera_lock.bak; then\n      CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=allow cargo update -p \"$c\" > /tmp/swemera_cu.log 2>&1 || { cat /tmp/swemera_cu.log; return 1; }\n      cmp -s Cargo.lock /tmp/swemera_lock.bak && return 1\n    fi\n    echo \"swemera: compile of $c failed, updated only that crate in Cargo.lock\" >&2\n  done\n  return 1\n}\nswemera_cargo || cargo test --no-run --workspace || true",
+   "lang": "rust",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\nexport CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback\nT0=$(mktemp)\ncargo nextest run --workspace --no-fail-fast --config-file /opt/swemera/nextest.toml --profile ci || true\nJ=$(find /testbed \\( -name debug -o -name release -o -name .git -o -name node_modules \\) -prune -o -path '*/nextest/ci/junit.xml' -newer \"$T0\" -print -quit 2>/dev/null)\ncp \"$J\" /testbed/junit.xml",
+   "variant": "nextest"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "rewive/swe-mera-rust:v3",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "export CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback\ncargo fetch || true\nswemera_cargo() {\n  local i c\n  for i in 1 2 3 4 5 6; do\n    cargo test --no-run --workspace --all-targets > /tmp/swemera_cb.log 2>&1 && { cat /tmp/swemera_cb.log; return 0; }\n    cat /tmp/swemera_cb.log\n    c=$(sed 's/\\x1b\\[[0-9;]*m//g' /tmp/swemera_cb.log | sed -n 's/.*could not compile `\\([^`]*\\)`.*/\\1/p' | head -1)\n    [ -n \"$c\" ] && [ -f Cargo.lock ] && cp Cargo.lock /tmp/swemera_lock.bak || return 1\n    cargo update -p \"$c\" > /tmp/swemera_cu.log 2>&1 || { cat /tmp/swemera_cu.log; return 1; }\n    if cmp -s Cargo.lock /tmp/swemera_lock.bak; then\n      CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=allow cargo update -p \"$c\" > /tmp/swemera_cu.log 2>&1 || { cat /tmp/swemera_cu.log; return 1; }\n      cmp -s Cargo.lock /tmp/swemera_lock.bak && return 1\n    fi\n    echo \"swemera: compile of $c failed, updated only that crate in Cargo.lock\" >&2\n  done\n  return 1\n}\nswemera_cargo || cargo test --no-run --workspace || true",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "rust",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\nexport CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback\nT0=$(mktemp)\ncargo nextest run --workspace --no-fail-fast --config-file /opt/swemera/nextest.toml --profile ci || true\nJ=$(find /testbed \\( -name debug -o -name release -o -name .git -o -name node_modules \\) -prune -o -path '*/nextest/ci/junit.xml' -newer \"$T0\" -print -quit 2>/dev/null)\ncp \"$J\" /testbed/junit.xml",
+   "variant": "nextest"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\nexport CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback\nT0=$(mktemp)\ncargo nextest run --workspace --no-fail-fast --config-file /opt/swemera/nextest.toml --profile ci || true\nJ=$(find /testbed \\( -name debug -o -name release -o -name .git -o -name node_modules \\) -prune -o -path '*/nextest/ci/junit.xml' -newer \"$T0\" -print -quit 2>/dev/null)\ncp \"$J\" /testbed/junit.xml\n"
+ },
+ "scala": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\nd=$(grep -a -o '\"/[^\"]*/bin/sbt\"' /usr/local/bin/sbt 2>/dev/null | tr -d '\"' | xargs -r dirname | xargs -r dirname)\nif [ -n \"$d\" ] && [ -x \"$d/bin/sbt\" ] && [ ! -d /opt/swemera/sbt ]; then\n  mkdir -p /opt/swemera/sbt && cp -a \"$d/.\" /opt/swemera/sbt/ && { echo '#!/usr/bin/env sh'; echo 'exec /opt/swemera/sbt/bin/sbt \"$@\"'; } > /usr/local/bin/sbt\nfi\nexport SBT_OPTS=\"-Xmx2560m -Xss4m -Dsbt.color=false -Dsbt.supershell=false\" COURSIER_CACHE=/opt/swemera/coursier\ngit tag -f v999.0.0 >/dev/null 2>&1 || true\nsbt -batch Test/compile || sbt -batch compile\n",
+  "dockerfile": "FROM --platform=linux/amd64 rewive/swe-mera-scala:v3\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "rewive/swe-mera-scala:v3",
+   "build": "d=$(grep -a -o '\"/[^\"]*/bin/sbt\"' /usr/local/bin/sbt 2>/dev/null | tr -d '\"' | xargs -r dirname | xargs -r dirname)\nif [ -n \"$d\" ] && [ -x \"$d/bin/sbt\" ] && [ ! -d /opt/swemera/sbt ]; then\n  mkdir -p /opt/swemera/sbt && cp -a \"$d/.\" /opt/swemera/sbt/ && { echo '#!/usr/bin/env sh'; echo 'exec /opt/swemera/sbt/bin/sbt \"$@\"'; } > /usr/local/bin/sbt\nfi\nexport SBT_OPTS=\"-Xmx2560m -Xss4m -Dsbt.color=false -Dsbt.supershell=false\" COURSIER_CACHE=/opt/swemera/coursier\ngit tag -f v999.0.0 >/dev/null 2>&1 || true\nsbt -batch Test/compile || sbt -batch compile",
+   "lang": "scala",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\nexport SBT_OPTS=\"-Xmx2560m -Xss4m -Dsbt.color=false -Dsbt.supershell=false\" COURSIER_CACHE=/opt/swemera/coursier\ngit tag -f v999.0.0 >/dev/null 2>&1 || true\nfind . -type d -name test-reports -path '*/target/*' -prune -exec rm -rf {} +\nsbt -batch test || true\nfind . -path '*/target/test-reports/*' -name 'TEST-*.xml' | python3 /opt/swemera/merge_junit.py /testbed/junit.xml -",
+   "variant": "sbt"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "rewive/swe-mera-scala:v3",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "d=$(grep -a -o '\"/[^\"]*/bin/sbt\"' /usr/local/bin/sbt 2>/dev/null | tr -d '\"' | xargs -r dirname | xargs -r dirname)\nif [ -n \"$d\" ] && [ -x \"$d/bin/sbt\" ] && [ ! -d /opt/swemera/sbt ]; then\n  mkdir -p /opt/swemera/sbt && cp -a \"$d/.\" /opt/swemera/sbt/ && { echo '#!/usr/bin/env sh'; echo 'exec /opt/swemera/sbt/bin/sbt \"$@\"'; } > /usr/local/bin/sbt\nfi\nexport SBT_OPTS=\"-Xmx2560m -Xss4m -Dsbt.color=false -Dsbt.supershell=false\" COURSIER_CACHE=/opt/swemera/coursier\ngit tag -f v999.0.0 >/dev/null 2>&1 || true\nsbt -batch Test/compile || sbt -batch compile",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "scala",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\nexport SBT_OPTS=\"-Xmx2560m -Xss4m -Dsbt.color=false -Dsbt.supershell=false\" COURSIER_CACHE=/opt/swemera/coursier\ngit tag -f v999.0.0 >/dev/null 2>&1 || true\nfind . -type d -name test-reports -path '*/target/*' -prune -exec rm -rf {} +\nsbt -batch test || true\nfind . -path '*/target/test-reports/*' -name 'TEST-*.xml' | python3 /opt/swemera/merge_junit.py /testbed/junit.xml -",
+   "variant": "sbt"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\nexport SBT_OPTS=\"-Xmx2560m -Xss4m -Dsbt.color=false -Dsbt.supershell=false\" COURSIER_CACHE=/opt/swemera/coursier\ngit tag -f v999.0.0 >/dev/null 2>&1 || true\nfind . -type d -name test-reports -path '*/target/*' -prune -exec rm -rf {} +\nsbt -batch test || true\nfind . -path '*/target/test-reports/*' -name 'TEST-*.xml' | python3 /opt/swemera/merge_junit.py /testbed/junit.xml -\n"
+ },
+ "ts-jest": {
+  "build.sh": "#!/usr/bin/env bash\nset -e\ncd /testbed\nnpm ci --no-audit --no-fund || npm install --no-audit --no-fund || npm install --no-audit --no-fund --legacy-peer-deps\nmkdir -p /opt/swemera/reporters && npm install --prefix /opt/swemera/reporters --no-audit --no-fund --legacy-peer-deps jest-junit@16.0.0 || exit 1\n",
+  "dockerfile": "FROM --platform=linux/amd64 rewive/swe-mera-typescript:v3\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "dockerfile_depcache": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nADD depcache.tar /\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "opt-swemera": [
+   "cmake_conf.sh",
+   "freeze.sh",
+   "merge_junit.py",
+   "nextest.toml",
+   "node/jasmine_junit.cjs",
+   "ruby/gemcap.rb",
+   "ruby/minitest/swemera_plugin.rb",
+   "ruby/swemera_minitest.rb",
+   "ruby/swemera_testunit.rb",
+   "trx2junit.py"
+  ],
+  "plan": {
+   "base": "rewive/swe-mera-typescript:v3",
+   "build": "npm ci --no-audit --no-fund || npm install --no-audit --no-fund || npm install --no-audit --no-fund --legacy-peer-deps\nmkdir -p /opt/swemera/reporters && npm install --prefix /opt/swemera/reporters --no-audit --no-fund --legacy-peer-deps jest-junit@16.0.0 || exit 1",
+   "lang": "typescript",
+   "notes": [],
+   "test": "rm -f /testbed/junit.xml\nNODE_PATH=/opt/swemera/reporters/node_modules JEST_JUNIT_OUTPUT_FILE=/testbed/junit.xml JEST_JUNIT_CLASSNAME='{filepath}' JEST_JUNIT_TITLE='{classname} {title}' npx jest --ci --maxWorkers=2 --reporters=default --reporters=jest-junit",
+   "variant": "jest"
+  },
+  "recipe_dockerfile": "FROM --platform=linux/amd64 img@sha256:abc\nUSER root\nCOPY tools/ /tools/\nCOPY task/build.sh /task/build.sh\nCOPY opt-swemera/ /opt/swemera/\nRUN chmod +x /tools/* /task/build.sh /opt/swemera/* \\\n && ln -sf /tools/apply-patch /usr/local/bin/apply-patch \\\n && ln -sf /tools/eval-before /usr/local/bin/eval-before \\\n && ln -sf /tools/eval-after /usr/local/bin/eval-after \\\n && ln -sf /tools/eval-gold /usr/local/bin/eval-gold \\\n && ln -sf /task/build.sh /usr/local/bin/repo-build \\\n && mkdir -p /patch /results\nCOPY testbed/ /testbed/\nWORKDIR /testbed\nRUN find /testbed -not -path '/testbed/.git' -not -path '/testbed/.git/*' -exec touch -h -d '2020-01-01 00:00:00' {} + 2>/dev/null || true\nRUN git config --global --add safe.directory '*' \\\n && git init -q . && git add -A \\\n && git -c user.email=task@local -c user.name=task commit -q -m 'task snapshot' --no-verify\nCOPY frozen/ /opt/swemera/frozen/\nRUN if [ -d /opt/swemera/frozen/files ]; then cp -rn /opt/swemera/frozen/files/. /testbed/ 2>/dev/null || true; fi; \\\n    if [ -f /opt/swemera/frozen/pip.txt ]; then export PIP_CONSTRAINT=/opt/swemera/frozen/pip.txt; fi; \\\n    timeout -k 30 2700 /task/build.sh\nRUN /opt/swemera/freeze.sh\nCOPY task/test.sh /task/test.sh\nRUN chmod +x /task/test.sh && ln -sf /task/test.sh /usr/local/bin/repo-test\nENTRYPOINT [\"/tools/entrypoint\"]\n",
+  "recipe_json": {
+   "base": "rewive/swe-mera-typescript:v3",
+   "base_commit": "b",
+   "base_ref": "img@sha256:abc",
+   "build": "npm ci --no-audit --no-fund || npm install --no-audit --no-fund || npm install --no-audit --no-fund --legacy-peer-deps\nmkdir -p /opt/swemera/reporters && npm install --prefix /opt/swemera/reporters --no-audit --no-fund --legacy-peer-deps jest-junit@16.0.0 || exit 1",
+   "env_tag": "swemera-dg/t-1:env",
+   "instance_id": "i",
+   "lang": "typescript",
+   "repo": "o/r",
+   "stats": {
+    "s": 1
+   },
+   "task_id": "t-1",
+   "test": "rm -f /testbed/junit.xml\nNODE_PATH=/opt/swemera/reporters/node_modules JEST_JUNIT_OUTPUT_FILE=/testbed/junit.xml JEST_JUNIT_CLASSNAME='{filepath}' JEST_JUNIT_TITLE='{classname} {title}' npx jest --ci --maxWorkers=2 --reporters=default --reporters=jest-junit",
+   "variant": "jest"
+  },
+  "test.sh": "#!/bin/sh\ncd /testbed\nrm -f /testbed/junit.xml\nNODE_PATH=/opt/swemera/reporters/node_modules JEST_JUNIT_OUTPUT_FILE=/testbed/junit.xml JEST_JUNIT_CLASSNAME='{filepath}' JEST_JUNIT_TITLE='{classname} {title}' npx jest --ci --maxWorkers=2 --reporters=default --reporters=jest-junit\n"
+ }
+}

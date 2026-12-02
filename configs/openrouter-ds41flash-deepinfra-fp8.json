@@ -1,0 +1,6 @@
+{
+  "provider": {"order": ["deepinfra/fp8"], "allow_fallbacks": false},
+  "temperature": 1.0,
+  "top_p": 1.0,
+  "usage": {"include": true}
+}

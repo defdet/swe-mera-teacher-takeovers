@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -x
+cd /testbed
+mkdir -p /results
+
+echo "=== eval-gold: reset to clean state ==="
+git reset --hard HEAD
+git clean -fdx
+
+echo "=== eval-gold: apply tests.diff ==="
+if ! apply-patch tests; then
+  echo "apply-patch tests failed" > /results/gold_error.txt
+  exit 1
+fi
+
+echo "=== eval-gold: apply gold.diff ==="
+if ! apply-patch gold; then
+  echo "apply-patch gold failed" > /results/gold_error.txt
+  exit 1
+fi
+
+echo "=== eval-gold: repo-build ==="
+if ! repo-build; then
+  echo "repo-build failed" > /results/gold_error.txt
+  exit 1
+fi
+
+echo "=== eval-gold: repo-test ==="
+repo-test || true
+
+echo "=== eval-gold: copy junit.xml ==="
+if [ -f /testbed/junit.xml ]; then
+  cp /testbed/junit.xml /results/gold_junit.xml
+  echo "gold_junit.xml saved"
+else
+  echo "junit.xml not found" > /results/gold_error.txt
+  exit 1
+fi

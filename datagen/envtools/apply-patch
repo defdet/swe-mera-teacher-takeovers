@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+TYPE="$1"
+CUSTOM_PATH="$2"
+case "$TYPE" in
+  custom) DIFF_PATH="$CUSTOM_PATH" ;;
+  tests)  DIFF_PATH="/patch/tests.diff" ;;
+  gold)   DIFF_PATH="/patch/gold.diff" ;;
+  agent)  DIFF_PATH="/patch/agent.diff" ;;
+  *) echo "Usage: apply-patch {custom|tests|gold|agent} [path]"; exit 1 ;;
+esac
+cd /testbed
+git apply --3way --ignore-space-change --whitespace=nowarn "$DIFF_PATH"

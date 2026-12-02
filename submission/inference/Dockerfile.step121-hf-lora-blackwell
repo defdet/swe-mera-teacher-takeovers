@@ -1,0 +1,34 @@
+# Matches the measured Blackwell rollout profile in dagger-smoke-20261118/vast-server-command.json.
+# Keep the ODS checkpoint sampling defaults and run one TP1 replica on each of the two Stage 3 GPUs.
+ARG VLLM_IMAGE=nvcr.io/nvidia/vllm:26.10-py3@sha256:f32db4018a7da4dfd704c0492c600251db2005a79cef3240cd3611989242b48f
+
+FROM ${VLLM_IMAGE} AS weights
+COPY hf_fetch.py checkpoint.json /tmp/fetch/
+RUN --mount=type=secret,id=hf_token python3 /tmp/fetch/hf_fetch.py
+COPY mtp/ /tmp/mtp/
+COPY apply_mtp.py /tmp/apply_mtp.py
+RUN python3 /tmp/apply_mtp.py /models/step121 /tmp/mtp && rm -rf /tmp/mtp /tmp/apply_mtp.py
+
+FROM ${VLLM_IMAGE} AS adapter
+COPY adapter/ /models/adapter/
+RUN cd /models/adapter && cat adapter.part* > adapter_model.safetensors && \
+    sha256sum -c adapter.sha256 && rm adapter.part* adapter.sha256
+
+FROM ${VLLM_IMAGE}
+COPY --from=weights /models/step121/ /models/step121/
+COPY --from=adapter /models/adapter/ /models/adapter/
+ENV HF_HOME=/opt/huggingface HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+EXPOSE 8000
+CMD ["vllm", "serve", "/models/step121", \
+    "--host", "0.0.0.0", "--port", "8000", "--api-key", "dummy", \
+    "--served-model-name", "qwen38-27b-nvfp4", \
+    "--tensor-parallel-size", "1", "--data-parallel-size", "2", \
+    "--max-model-len", "262144", "--max-num-seqs", "8", "--max-num-batched-tokens", "8192", \
+    "--gpu-memory-utilization", "0.90", "--kv-cache-dtype", "auto", \
+    "--enable-chunked-prefill", "--async-scheduling", "--enable-prefix-caching", \
+    "--mamba-cache-mode", "align", "--language-model-only", \
+    "--speculative-config", "{\"method\":\"mtp\",\"num_speculative_tokens\":5}", \
+    "--reasoning-parser", "qwen3", "--enable-auto-tool-choice", \
+    "--tool-call-parser", "qwen3_coder", "--enable-prompt-tokens-details", \
+    "--enable-lora", "--max-loras", "1", "--max-lora-rank", "32", \
+    "--lora-target-modules", "gate_up_proj", "down_proj", "--lora-modules", "policy=/models/adapter"]

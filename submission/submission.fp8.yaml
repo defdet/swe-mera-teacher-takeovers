@@ -1,0 +1,2 @@
+agent: custom_agent
+model: qwen38-27b-fp8

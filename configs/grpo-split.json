@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "unit": "repo",
+  "salt": "swemera-grpo-split-v1:",
+  "eval_repo_permille": 100,
+  "heldout_languages": [
+    "ruby"
+  ],
+  "eval_quota": {
+    "ruby": 24,
+    "default": 2
+  },
+  "eval_tasks_per_repo": 1,
+  "eligible_status": [
+    "validated"
+  ],
+  "require_judge_pass": true,
+  "f2p_modes": [
+    "strict"
+  ],
+  "validation_modes": [
+    "full",
+    "scoped"
+  ],
+  "heldout_sets": [
+    "configs/heldout-v1.json"
+  ],
+  "notes": "A repo is an eval repo if int(sha256(salt + repo.lower())[:8], 16) % 1000 < eval_repo_permille. Held-out-language tasks and eval-repo tasks never enter training. The eval set takes at most eval_tasks_per_repo task per eval repo, in registry order, until each language's quota is full. Eval-repo tasks beyond the quota are reserve: neither train nor eval. dev49 (the public tasks) is a separate eval arm and never trained on. f2p_modes (user, 2026-10-31): only tasks whose validation.e2e.f2p_mode is listed are trained on or evaluated; a row without the field counts as strict (the tag came with the relaxed mode). Relaxed tasks (f2p = modified tests that fail on the test patch alone) are neither train nor eval. require_judge_pass: the latest registry row needs judge.passed == true (judge null = not judged yet, not usable); the judge's quartile cutoff is recomputed over all judged tasks on every pass, so a task can flip; the loop reads the registry at selection time. usable also requires validation.gate oracle == 1 and nop == 0 (Opus review 2026-11-01: judge decide could resurrect a gate_failed task) and validation.mode in validation_modes (scoped tasks run p2p only on the PR's test files, the organizers run the full suite; the user chose to include them on 2026-11-01, else Java and JS have no tasks). heldout_sets (version 2, 2026-11-02, user-approved heldout-v1): frozen held-out measurement sets written by grpo/heldout_select.py (5 usable tasks per language, one per repo, fixed seed; GRPO eval split, eval repos, public 49 and GRPO-rolled-out tasks/repos excluded). split.role gives their tasks \"heldout\" and the other tasks of their repos \"reserve\"; neither is ever trained on (GRPO or distillation). The eval set is unchanged from version 1."
+}

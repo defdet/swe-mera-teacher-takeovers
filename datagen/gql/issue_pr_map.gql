@@ -1,0 +1,50 @@
+# Stage 2. repotest issue_pr_map.gql: closed issues by UPDATED_AT desc, timeline limited to
+# CLOSED_EVENT / CROSS_REFERENCED_EVENT, first 10 items, no timeline pagination (as in repotest).
+# Differences: page size is a variable ($first, default 100 like repotest; halved on server errors),
+# `body` is not requested (repotest requests and ignores it), rateLimit added.
+query ($owner: String!, $name: String!, $cursor: String, $timelineAfter: String, $first: Int!) {
+  rateLimit { cost remaining resetAt }
+  repository(owner: $owner, name: $name) {
+    issues(states: CLOSED, first: $first, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
+      totalCount
+      edges {
+        node {
+          number
+          createdAt
+          closedAt
+          updatedAt
+          title
+          state
+          timelineItems(itemTypes: [CLOSED_EVENT, CROSS_REFERENCED_EVENT], first: 10, after: $timelineAfter) {
+            pageInfo { endCursor hasNextPage }
+            nodes {
+              ... on ClosedEvent {
+                closer {
+                  ... on PullRequest {
+                    number
+                    mergedAt
+                    baseRefOid
+                    mergeCommit { oid committedDate }
+                    repository { owner { login } name }
+                  }
+                }
+              }
+              ... on CrossReferencedEvent {
+                source {
+                  ... on PullRequest {
+                    number
+                    mergedAt
+                    baseRefOid
+                    mergeCommit { oid committedDate }
+                    repository { owner { login } name }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      pageInfo { endCursor hasNextPage }
+    }
+  }
+}

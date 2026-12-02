@@ -1,0 +1,39 @@
+# Stage 1. Same selection set as repotest search_repos.gql, plus: pagination, cost, ids, issue/PR counts
+# (to skip repos that cannot yield a pair) and language bytes (task.json `lang_dict`).
+query ($searchQuery: String!, $maxResults: Int!, $cursor: String) {
+  rateLimit { cost remaining resetAt }
+  search(query: $searchQuery, type: REPOSITORY, first: $maxResults, after: $cursor) {
+    repositoryCount
+    pageInfo { hasNextPage endCursor }
+    edges {
+      node {
+        ... on Repository {
+          id
+          name
+          nameWithOwner
+          owner { login }
+          url
+          description
+          createdAt
+          updatedAt
+          pushedAt
+          stargazerCount
+          forkCount
+          diskUsage
+          primaryLanguage { name }
+          licenseInfo { name spdxId }
+          isArchived
+          isFork
+          isPrivate
+          hasIssuesEnabled
+          closedIssues: issues(states: CLOSED) { totalCount }
+          mergedPRs: pullRequests(states: MERGED) { totalCount }
+          languages(first: 25, orderBy: {field: SIZE, direction: DESC}) {
+            totalSize
+            edges { size node { name } }
+          }
+        }
+      }
+    }
+  }
+}

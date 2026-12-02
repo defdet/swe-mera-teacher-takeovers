@@ -1,0 +1,29 @@
+# NVIDIA's QAD quant of Qwen3.8-Flash-Next (125B MoE, 6B active, plus a 51B per-layer n-gram embedding table
+# and MTP heads): NVFP4 experts with FP4-CSF compressed scales, MXFP8 attention, 102 GB on disk. Upstream vLLM
+# (0.31) has neither the architecture nor the CSF format, so this serves it with the community runtime that
+# NVIDIA's model card names, pinned by digest (runtime commit 6a833b698f, CUDA 13.4.1, NGC PyTorch 26.08).
+# Its launcher profile qwen38-flash-next + rtx-pro-6000-pcie with REPLICAS=3 runs one TP1 server per GPU behind
+# its conversation-affinity proxy, with the n-gram table offloaded to one shared host-RAM copy (/dev/shm/lil-ple,
+# ~27 GiB). Profile defaults otherwise: FP8 KV cache, 262144 context, max-num-seqs 16 per replica, MTP 3,
+# parsers qwen3 / qwen3_xml, sampling from generation_config.json. The weights are byte-identical to the profile's
+# qualified checkpoint (local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD@dc5b8ab2), and a local dir
+# with CSF recipes gets the same quantization/loader flags as NVIDIA's verified command.
+FROM ghcr.io/local-inference-lab/vllm:release-10152026@sha256:745feb916ee816f5409fd58386114be4f22fbede7f9c0e0a7b8c4fe8dac0fb29
+
+# Weights are baked in, pinned to a revision; the download cache is dropped so the layer holds one copy.
+RUN HF_HOME=/tmp/hf-build HF_XET_CHUNK_CACHE_SIZE_BYTES=0 /opt/venv/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='nvidia/Qwen3.8-Flash-Next-FP4-Local', revision='b9ce18a6887e18c089fdea8509a33e63429a3300', local_dir='/models/Qwen3.8-Flash-Next-FP4-Local')" \
+    && rm -rf /tmp/hf-build
+
+COPY serve-gated.sh /usr/local/bin/serve-gated.sh
+
+ENV HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1 \
+    PROFILE=qwen38-flash-next \
+    HARDWARE_PROFILE=rtx-pro-6000-pcie \
+    REPLICAS=3 \
+    MODEL=/models/Qwen3.8-Flash-Next-FP4-Local \
+    SERVED_MODEL_NAME=qwen38-flash-next-fp4
+
+EXPOSE 8000
+
+ENTRYPOINT ["/bin/bash", "/usr/local/bin/serve-gated.sh"]

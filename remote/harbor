@@ -1,0 +1,32 @@
+#!/bin/bash
+# Launch Harbor and task containers on the local Docker daemon.
+# Absolute bind paths must match in the runner and the local daemon.
+set -euo pipefail
+DOCKER="${DOCKER:-docker}"
+SWE_ROOT="${SWE_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+IMAGE="${HARBOR_IMAGE:-swemera/harbor-runner:0.21.0}"
+SOCK_GID=$(stat -c %g /var/run/docker.sock)
+
+case "$PWD/" in
+    "$SWE_ROOT"/*) ;;
+    *) echo "run from inside $SWE_ROOT (it is the only mounted path)" >&2; exit 1 ;;
+esac
+
+# Attach stdin only for an interactive terminal: with -i on a script/heredoc, the container would
+# swallow the caller's remaining commands. Harbor needs no input (always pass --yes).
+tty_flags=()
+[ -t 0 ] && [ -t 1 ] && tty_flags=(-i -t)
+# PID namespaces can give concurrent callers the same $$ while they share a
+# Docker daemon. Kernel UUIDs are unique independently of the caller's PID.
+IFS= read -r runner_uuid < /proc/sys/kernel/random/uuid
+[[ "$runner_uuid" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || {
+    echo 'cannot obtain a valid kernel UUID for Harbor runner' >&2; exit 1; }
+
+exec "$DOCKER" run --rm "${tty_flags[@]}" \
+    --name "harbor-runner-$USER-$runner_uuid" \
+    --user "$(id -u):$(id -g)" --group-add "$SOCK_GID" \
+    --network host \
+    -v /var/run/docker.sock:/var/run/docker.sock \
+    -v "$SWE_ROOT:$SWE_ROOT" -w "$PWD" \
+    -e PYTHONPATH="${HARNESS_DIR:-$SWE_ROOT/harness}" \
+    "$IMAGE" harbor "$@"

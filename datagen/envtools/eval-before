@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -x
+cd /testbed
+mkdir -p /results
+
+echo "=== eval-before: repo-build ==="
+if ! repo-build; then
+  echo "repo-build failed" > /results/before_error.txt
+  exit 1
+fi
+
+echo "=== eval-before: repo-test ==="
+repo-test || true
+
+echo "=== eval-before: copy junit.xml ==="
+if [ -f /testbed/junit.xml ]; then
+  cp /testbed/junit.xml /results/before_junit.xml
+  echo "before_junit.xml saved"
+else
+  echo "junit.xml not found" > /results/before_error.txt
+  exit 1
+fi

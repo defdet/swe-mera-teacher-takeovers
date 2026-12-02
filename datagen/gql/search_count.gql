@@ -1,0 +1,4 @@
+query ($searchQuery: String!) {
+  rateLimit { cost remaining resetAt }
+  search(query: $searchQuery, type: REPOSITORY, first: 1) { repositoryCount }
+}
